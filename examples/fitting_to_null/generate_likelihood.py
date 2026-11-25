@@ -160,8 +160,8 @@ steering_params.evalThreads    = int(os.environ.get("GOLLUM_THREADS", "1"))
 
 # Convergence criteria: absolute change of the log-likelihood between iterations and
 # largest scaled component of the projected gradient (override with GOLLUM_CHANGE_TOL / GOLLUM_GRAD_TOL)
-steering_params.change_tol     = float(os.environ.get("GOLLUM_CHANGE_TOL", "1.e-6"))
-steering_params.grad_tol       = float(os.environ.get("GOLLUM_GRAD_TOL", "1.e-6"))
+steering_params.change_tol     = float(os.environ.get("GOLLUM_CHANGE_TOL", "1.e-20"))
+steering_params.grad_tol       = float(os.environ.get("GOLLUM_GRAD_TOL", "1.e-20"))
 steering_params.uncertaintyModSigmaOverMu = 0.0
 
 #####################################################################################

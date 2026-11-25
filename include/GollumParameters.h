@@ -568,12 +568,8 @@ struct SteeringParams {
 
   double fullLivetime;
 
-  /// L-BFGS-B stopping criteria. change_tol: absolute change of the log-likelihood between
-  /// successive iterations; grad_tol: largest component of the scaled projected gradient
-  /// (scale 1e-3 per parameter). 1e-6 reproduces a machine-precision (1e-20) fit of the example
-  /// to 1e-3 in LLH with ~20% fewer evaluations; looser values stop early along flat directions.
-  double change_tol = 1.e-6;
-  double grad_tol = 1.e-6;
+  double change_tol = 1.e-20;
+  double grad_tol = 1.e-20;
   double uncertaintyModSigmaOverMu = 0.;
 
   string model_label;

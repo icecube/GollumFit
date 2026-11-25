@@ -182,8 +182,9 @@ What the patch does, so it can be adapted:
 6. Fixes: `SetData` resets `prob_` and `likelihood_problem_constructed_` (the problem holds
    references to the old data events); `FitResult` members initialised; compact file read in
    one block; GIL released (`py::call_guard<py::gil_scoped_release>()`) on the heavy bindings.
-7. Defaults: `SteeringParams::change_tol` and `grad_tol` 1e-20 to 1e-6. This is a behaviour
-   change. Ask the user before keeping it, and validate it on the final build (pitfall 18).
+7. Defaults: `SteeringParams::change_tol` and `grad_tol` stay at 1e-20, as on main. 1e-6 was
+   validated as a faster setting (README section 6.5) but is the user's choice, not a default;
+   any tolerance study must run on the final build (pitfall 18).
 
 **If the weight formula differs from the reference**, edit `FastWeighterCore::evaluate`:
 - Compute every factor once, then `w`, then write `g[i] = dw/dp_i` for all 38 parameters. A

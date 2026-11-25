@@ -1,9 +1,9 @@
 diff --git a/README_PERFORMANCE.md b/README_PERFORMANCE.md
 new file mode 100644
-index 0000000..465850c
+index 0000000..e173b0d
 --- /dev/null
 +++ b/README_PERFORMANCE.md
-@@ -0,0 +1,657 @@
+@@ -0,0 +1,660 @@
 +# GollumFit likelihood performance: what was changed and why
 +
 +Branch `perf/fast-likelihood`. This document explains, in order of impact, where the time of a
@@ -288,11 +288,13 @@ index 0000000..465850c
 +
 +Stopping criteria: the driver's `change_tol` is an absolute change of the log-likelihood
 +between iterations and `grad_tol` the largest scaled projected-gradient component (scale 1e-3
-+per parameter, entering only this test). Both defaulted to 1e-20, which means "run until
-+floating-point noise". Section 6.5 shows that the change criterion is the active one, that 1e-6
-+reproduces the 1e-20 fit (likelihood within 5e-5 on the final build) with about 7 % fewer
-+evaluations, and that anything looser stops early along the nearly flat holeiceForward
-+direction. `SteeringParams` now defaults to 1e-6 / 1e-6.
++per parameter, entering only this test). Both default to 1e-20, which means "run until
++floating-point noise", and this branch keeps those defaults. Section 6.5 shows that the change
++criterion is the active one, that 1e-6 reproduces the 1e-20 fit (likelihood within 5e-5 on the
++final build) with about 7 % fewer evaluations, and that anything looser stops early along the
++nearly flat holeiceForward direction. 1e-6 is therefore a validated faster setting that can be
++chosen in the steering parameters (in the example, with `GOLLUM_CHANGE_TOL` and
++`GOLLUM_GRAD_TOL`); it is not the default.
 +
 +Other fixes made on the way: `SetData` invalidates the likelihood problem (it held references
 +to the destroyed data events); `FitResult` counters are initialised; the compact file is read
@@ -419,7 +421,8 @@ index 0000000..465850c
 +
 +### 6.5 Stopping tolerances
 +
-+`SteeringParams` now defaults to `change_tol = grad_tol = 1e-6` (section 4). On the final build
++`SteeringParams` keeps the original defaults, `change_tol = grad_tol = 1e-20`; 1e-6 is an optional,
++validated faster setting (section 4). On the final build
 +(Cascade Lake nodes, jobs 51157924, 51157926, 51157928 and 51157929):
 +
 +| threads | 1e-20: evaluations, LLH | 1e-6: evaluations, LLH | difference |
@@ -662,10 +665,10 @@ index 0000000..465850c
 +Python bindings differ, so the core patch has to be applied by hand there (cookbook section
 +4.4). The side table costs ~500 B per event (~0.5 GB for a 1 M-event full-MC fit).
 diff --git a/docs/manual/examples.md b/docs/manual/examples.md
-index c795b78..d2a30d4 100644
+index c795b78..61f0c8b 100644
 --- a/docs/manual/examples.md
 +++ b/docs/manual/examples.md
-@@ -551,11 +551,11 @@ steering_params.maxCosth       = 0.0
+@@ -551,7 +551,7 @@ steering_params.maxCosth       = 0.0
  steering_params.cosThbinEdge   = 0.0
  steering_params.cosThbinWidth  = 0.05
  steering_params.selectionStart = float("DnnEnergy_0.99".split("_")[1])
@@ -673,13 +676,7 @@ index c795b78..d2a30d4 100644
 +steering_params.evalThreads    = 8       # use the CPUs allocated to the job
  
  # Convergence criteria (tight tolerances for accurate minimization)
--steering_params.change_tol     = 1.e-20
--steering_params.grad_tol       = 1.e-20
-+steering_params.change_tol     = 1.e-6   # absolute dLLH per iteration
-+steering_params.grad_tol       = 1.e-6   # scaled projected gradient
- steering_params.uncertaintyModSigmaOverMu = 0.0
- ```
- 
+ steering_params.change_tol     = 1.e-20
 diff --git a/examples/fitting_to_null/bench_common.py b/examples/fitting_to_null/bench_common.py
 new file mode 100644
 index 0000000..2277b2a
@@ -1463,7 +1460,7 @@ index 0000000..f6f1133
 +    c, w = bc.SYST[n][1], bc.SYST[n][2]
 +    print("[inject] %-26s %10.5f  (%+.2f prior widths from nominal)" % (n, v, (v - c) / w), file=sys.stderr)
 diff --git a/examples/fitting_to_null/generate_likelihood.py b/examples/fitting_to_null/generate_likelihood.py
-index b6cff77..e1833f4 100644
+index b6cff77..2e70788 100644
 --- a/examples/fitting_to_null/generate_likelihood.py
 +++ b/examples/fitting_to_null/generate_likelihood.py
 @@ -155,11 +155,13 @@ steering_params.maxCosth       = 0.0
@@ -1479,8 +1476,8 @@ index b6cff77..e1833f4 100644
 -steering_params.grad_tol       = 1.e-20
 +# Convergence criteria: absolute change of the log-likelihood between iterations and
 +# largest scaled component of the projected gradient (override with GOLLUM_CHANGE_TOL / GOLLUM_GRAD_TOL)
-+steering_params.change_tol     = float(os.environ.get("GOLLUM_CHANGE_TOL", "1.e-6"))
-+steering_params.grad_tol       = float(os.environ.get("GOLLUM_GRAD_TOL", "1.e-6"))
++steering_params.change_tol     = float(os.environ.get("GOLLUM_CHANGE_TOL", "1.e-20"))
++steering_params.grad_tol       = float(os.environ.get("GOLLUM_GRAD_TOL", "1.e-20"))
  steering_params.uncertaintyModSigmaOverMu = 0.0
  
  #####################################################################################

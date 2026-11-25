@@ -282,11 +282,13 @@ removes three asserts per event; `-march=haswell` enables AVX2/FMA for the 39-wi
 
 Stopping criteria: the driver's `change_tol` is an absolute change of the log-likelihood
 between iterations and `grad_tol` the largest scaled projected-gradient component (scale 1e-3
-per parameter, entering only this test). Both defaulted to 1e-20, which means "run until
-floating-point noise". Section 6.5 shows that the change criterion is the active one, that 1e-6
-reproduces the 1e-20 fit (likelihood within 5e-5 on the final build) with about 7 % fewer
-evaluations, and that anything looser stops early along the nearly flat holeiceForward
-direction. `SteeringParams` now defaults to 1e-6 / 1e-6.
+per parameter, entering only this test). Both default to 1e-20, which means "run until
+floating-point noise", and this branch keeps those defaults. Section 6.5 shows that the change
+criterion is the active one, that 1e-6 reproduces the 1e-20 fit (likelihood within 5e-5 on the
+final build) with about 7 % fewer evaluations, and that anything looser stops early along the
+nearly flat holeiceForward direction. 1e-6 is therefore a validated faster setting that can be
+chosen in the steering parameters (in the example, with `GOLLUM_CHANGE_TOL` and
+`GOLLUM_GRAD_TOL`); it is not the default.
 
 Other fixes made on the way: `SetData` invalidates the likelihood problem (it held references
 to the destroyed data events); `FitResult` counters are initialised; the compact file is read
@@ -413,7 +415,8 @@ is why its 1- and 8-thread fits are identical.
 
 ### 6.5 Stopping tolerances
 
-`SteeringParams` now defaults to `change_tol = grad_tol = 1e-6` (section 4). On the final build
+`SteeringParams` keeps the original defaults, `change_tol = grad_tol = 1e-20`; 1e-6 is an optional,
+validated faster setting (section 4). On the final build
 (Cascade Lake nodes, jobs 51157924, 51157926, 51157928 and 51157929):
 
 | threads | 1e-20: evaluations, LLH | 1e-6: evaluations, LLH | difference |
