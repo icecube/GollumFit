@@ -283,8 +283,9 @@ Reference results (Sapphire Rapids, example fit, tolerances 1e-20):
    generated `Makefile`; change `configure` (and the tracked template, if upstream wants it).
 5. **A `sed` that rewrites the prefix twice** produced `local_head_head`, so the build found no
    dependencies. Set the prefix line explicitly and grep it.
-6. **Missing Diver library** breaks the Python build at HEAD; patch 02 makes it optional
-   (`DIVER_DIR`).
+6. **Missing Diver library** breaks the Python build at main 3cb5aff; patch 02 makes it optional
+   (the Diver handling of PR #16: Diver is used if found under `PREFIX` or `DIVER_DIR`,
+   `GOLLUMFIT_WITH_DIVER=0` forces it off, and `Dive()` raises a clear error without it).
 7. **Stale eggs** in a copied prefix's `site-packages` (and `easy-install.pth`) import an old
    module. Delete them and print `GollumFitPy.__file__` in every run.
 8. **`~/.local` packages shadow the cvmfs stack** (a broken PIL broke matplotlib). Run Python

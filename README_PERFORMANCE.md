@@ -308,7 +308,7 @@ chosen in the steering parameters (in the example, with `GOLLUM_CHANGE_TOL` and
 
 Other fixes made on the way: `SetData` invalidates the likelihood problem (it held references
 to the destroyed data events); `FitResult` counters are initialised; the compact file is read
-in one block; the Diver binding is optional (`DIVER_DIR`); the GIL is released around the
+in one block; the Diver binding is optional (taken from PR #16: found automatically under `PREFIX` or `DIVER_DIR`, `GOLLUMFIT_WITH_DIVER=0` forces it off, and `Dive()` raises a clear error in a build without it); the GIL is released around the
 heavy Python calls.
 
 ## 5. Verification
