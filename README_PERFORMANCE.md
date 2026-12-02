@@ -275,10 +275,26 @@ In `vendor/PhysTools/PhysTools/likelihood/likelihood.h`:
 - `BFGS_Function` copied both histograms per fit; it now holds a reference;
 - `gammaPriorPoissonLikelihood` used a heap vector per bin; stack array.
 
-Build flags: `-O3 -DNDEBUG -march=haswell -fno-math-errno` in `configure`, `Makefile`,
-`python/setup.py` and PhysTools' `build/config.mk` (GCC 9.2 has no `x86-64-v3`). `-DNDEBUG`
-removes three asserts per event; `-march=haswell` enables AVX2/FMA for the 39-wide loops;
-`-ffast-math` is deliberately not used (the code relies on NaN checks and sentinels).
+Build flags: `-O3 -g -DNDEBUG -fno-math-errno` by default, in `configure` (which writes `Makefile`)
+and `python/setup.py`. `-DNDEBUG` removes three asserts per event; `-ffast-math` is deliberately
+not used (the code relies on NaN checks and sentinels). A target-architecture flag is opt-in:
+`./configure --with-march=haswell` (or `=native`) checks that the compiler accepts it and writes
+`ARCH_FLAGS=-march=haswell` into `Makefile`; `python/setup.py` reads the same line, or the
+`GOLLUMFIT_MARCH` environment variable if it is set (`GOLLUMFIT_MARCH=` with an empty value
+turns it off). The default build runs on any CPU, including Apple silicon. `-march=haswell`
+enables AVX2/FMA for the 39-wide loops and needs an x86-64 CPU from 2013 or later (GCC 9.2 has
+no `x86-64-v3`). Measured on one Xeon Platinum 8480CL node (`bench_march.slurm`: both builds,
+`bench_llh.py --no-fit --repeat 5`, best of five value-only `EvalLLH` calls at the nominal point):
+
+| build | 1 thread | 8 threads | bins vs original | −ln L vs original |
+|---|---|---|---|---|
+| original (main, `-O3`) | 0.930 s | — | — | — |
+| fast, default flags | 0.063 s | 0.010 s | 2.5e-6 relative | 2.1e-4 |
+| fast, `--with-march=haswell` | 0.052 s | 0.009 s | 2.5e-6 relative | 1.4e-3 |
+
+So `-march=haswell` is worth about 20 % on one thread and little at eight; it is not needed for
+the speed-up. The results in section 6 were measured with `-march=haswell` (built before the flag
+became opt-in), and PhysTools there was built with the same flag in its `build/config.mk`.
 
 Stopping criteria: the driver's `change_tol` is an absolute change of the log-likelihood
 between iterations and `grad_tol` the largest scaled projected-gradient component (scale 1e-3
@@ -319,7 +335,7 @@ heavy Python calls.
 |---|---|---|
 | code | committed HEAD 620eec7, worktree `GollumFit_test/GollumFit-head` | branch `perf/fast-likelihood`, worktree `GollumFit_test/GollumFit-perf` |
 | install prefix / environment | `local_head` / `setup_head.sh` | `local_perf` / `setup_perf.sh` |
-| compiler flags | `-std=c++17 -O3` (as configured on main) | `-std=c++17 -O3 -g -DNDEBUG -march=haswell -fno-math-errno` |
+| compiler flags | `-std=c++17 -O3` (as configured on main) | `-std=c++17 -O3 -g -DNDEBUG -march=haswell -fno-math-errno` (now `./configure --with-march=haswell`; section 4) |
 | built by | `cookbook/slurm/build_and_fit_head.slurm` (configure, make, install, `setup.py install`) | the same steps |
 
 The only change to HEAD is that the Python build no longer requires the Diver library
@@ -636,6 +652,7 @@ cd GollumFit-perf/examples/fitting_to_null
 sbatch -p test --export=ALL,BUILD=new,GOLLUM_THREADS=1 bench_fit_compare.slurm   # fast build fits
 sbatch -p test --export=ALL,BUILD=new,GOLLUM_THREADS=8 bench_fit_compare.slurm   # (BUILD=head also works)
 sbatch bench_value_only.slurm                                   # value-only timings, both builds
+sbatch bench_march.slurm                                        # default vs --with-march=haswell build (section 4)
 
 export PYTHONNOUSERSITE=1                                       # a broken PIL in ~/.local breaks matplotlib
 source ../../../setup_head.sh

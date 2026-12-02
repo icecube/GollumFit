@@ -129,6 +129,12 @@ make
 make install
 ```
 
+By default the build is portable (no `-march` flag). On machines whose CPUs all support it,
+`./configure ... --with-march=native` (or `--with-march=haswell` for AVX2/FMA on any x86-64 CPU
+from 2013 or later) makes the likelihood evaluation about 20 % faster on one thread. The Python
+bindings (step 5) pick the same flag up from the generated `Makefile`; set `GOLLUMFIT_MARCH`
+to override it there. Run `make clean` before rebuilding with a different flag.
+
 #### 5. Build Python Bindings
 
 Compile the Python bindings (recommended for convenient access to GollumFit functionalities):

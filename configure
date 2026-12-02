@@ -318,6 +318,12 @@ locations of dependencies:
 
   --with-photospline-config=BIN  	Path to photospline-config executable
 
+  --with-march=ARCH              	add -march=ARCH to the compiler flags, e.g. native
+                                 	or haswell (AVX2/FMA, about 10% faster likelihood
+                                 	evaluation on x86-64). Default: no -march, which is
+                                 	portable to any CPU, including Apple silicon.
+                                 	python/setup.py picks the same flag up from Makefile.
+
   --python-bin=PYTHON_EXECUTABLE  	use this python executable
                                  	(default is $PYTHON_EXE)
   --python-module-dir=DIR        	install python module to this directory, rather
@@ -428,6 +434,10 @@ do
 	if [ "$TMP" ]; then BOOST_LIBDIR="$TMP"; continue; fi
 	TMP=`echo "$var" | sed -n 's/^--with-boost-incdir=\(.*\)$/\1/p'`
 	if [ "$TMP" ]; then BOOST_INCDIR="$TMP"; continue; fi
+
+  # TARGET ARCHITECTURE #
+	TMP=`echo "$var" | sed -n 's/^--with-march=\(.*\)$/\1/p'`
+	if [ "$TMP" ]; then MARCH="$TMP"; continue; fi
 
   # PYTHON #
 	TMP=`echo "$var" | sed -n 's/^--python-bin=\(.*\)$/\1/p'`
@@ -597,6 +607,21 @@ if [ ! -d ./lib/ ]; then
     mkdir lib;
 fi
 
+# Optional target-architecture flag (--with-march); check that the compiler accepts it.
+ARCH_FLAGS=""
+if [ "$MARCH" ]; then
+	echo "int main(){return 0;}" > build/march_test.cpp
+	if $CXX -march="$MARCH" build/march_test.cpp -o build/march_test > /dev/null 2>&1; then
+		ARCH_FLAGS="-march=$MARCH"
+		echo "Compiling with $ARCH_FLAGS"
+	else
+		echo "Error: $CXX does not accept -march=$MARCH" 1>&2
+		rm -f build/march_test.cpp build/march_test
+		exit 1
+	fi
+	rm -f build/march_test.cpp build/march_test
+fi
+
 # Resolve PREFIX absolutely
 OLDPWD=`pwd`
 cd "$PREFIX"
@@ -691,8 +716,13 @@ HEADERS = $(PATH_GF)/include/analysisWeighting.h \
 echo '
 
 CFLAGS=-O0 -fPIC
+' >> ./Makefile
 
-CXXFLAGS +=-std=c++17 -O3 -g -DNDEBUG -march=haswell -fno-math-errno
+# ARCH_FLAGS is empty unless configure was given --with-march; python/setup.py reads it too.
+echo "ARCH_FLAGS=$ARCH_FLAGS" >> ./Makefile
+
+echo '
+CXXFLAGS +=-std=c++17 -O3 -g -DNDEBUG -fno-math-errno $(ARCH_FLAGS)
 
 # Directories
 '  >> ./Makefile

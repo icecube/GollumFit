@@ -68,6 +68,22 @@ for pkg in ("gsl", "hdf5", "cfitsio"):
     libraries += [f[2:] for f in pkgconfig_flags(pkg, "--libs-only-l") if f.startswith("-l")]
 
 gollum_space_path = os.environ.get("GOLLUMSPACE", "..")
+
+# Target-architecture flag: GOLLUMFIT_MARCH (e.g. "native", "haswell") if set, otherwise the
+# ARCH_FLAGS line that ./configure --with-march wrote into ../Makefile, otherwise none (portable).
+def arch_flags():
+    march = os.environ.get("GOLLUMFIT_MARCH")
+    if march is not None:
+        return ["-march=" + march] if march else []
+    makefile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Makefile")
+    try:
+        with open(makefile) as f:
+            for line in f:
+                if line.startswith("ARCH_FLAGS="):
+                    return line.split("=", 1)[1].split()
+    except OSError:
+        pass
+    return []
 extra_objs = glob.glob(gollum_space_path + "/lib/*.o")
 
 extra_link_args = []
@@ -84,7 +100,7 @@ ext = Pybind11Extension(
     include_dirs=include_dirs,
     extra_objects=extra_objs,
     define_macros=define_macros,
-    extra_compile_args=["-v", "-O3", "-DNDEBUG", "-march=haswell", "-fno-math-errno", "-fPIC", "-std=c++17", "-fpermissive"],
+    extra_compile_args=["-v", "-O3", "-DNDEBUG", "-fno-math-errno", "-fPIC", "-std=c++17", "-fpermissive"] + arch_flags(),
     extra_link_args=extra_link_args,
     language="c++",
 )

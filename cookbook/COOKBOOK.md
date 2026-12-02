@@ -150,12 +150,14 @@ the same optimum. Run it with `--threads 1` and `--threads 4`.
 
 ### 4.2 Build flags and header dependencies
 
-In `configure` (which writes `Makefile`): `CXXFLAGS += -std=c++17 -O3 -g -DNDEBUG -fno-math-errno`,
+In `configure` (which writes `Makefile`): `CXXFLAGS += -std=c++17 -O3 -g -DNDEBUG -fno-math-errno $(ARCH_FLAGS)`,
 and add the PhysTools headers and the three new headers to the `GollumFit.o` dependency line.
-`-march=haswell` (AVX2/FMA) was used in the reference build. It is not portable: it fails on
-non-x86 machines and pre-2013 CPUs. Add it only if the user's machines support it, and say
-so. GCC 9 has no `-march=x86-64-v3`. Do not use `-ffast-math` (the code relies on NaN checks
-and sentinel values). Mirror the flags in `python/setup.py` `extra_compile_args`.
+`ARCH_FLAGS` is empty unless `./configure --with-march=ARCH` is given; `python/setup.py` reads
+the same line from `Makefile` (or `GOLLUMFIT_MARCH`), so the library and the Python module get
+the same flags. Patch 02 contains all of this. `-march=haswell` (AVX2/FMA) is about 20 % faster
+on one thread (README_PERFORMANCE section 4) but fails on non-x86 machines and pre-2013 CPUs, so
+it stays opt-in; GCC 9 has no `-march=x86-64-v3`. Do not use `-ffast-math` (the code relies on
+NaN checks and sentinel values).
 
 ### 4.3 Reduced splines and the fast weighter (rest of patch 02)
 
