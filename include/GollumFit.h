@@ -145,13 +145,15 @@ class GollumFit {
     SteeringParams  steeringParams_; ///< Analysis configuration (binning, energy range, tolerances, etc.)
     DataPaths       dataPaths_;      ///< File and directory paths for all input resources
 
-    // Event containers
-    std::deque<Event> metaEvents_;      ///< FastMC meta-events (used when FastMC mode is active)
-    std::deque<Event> mainSimulation_;  ///< Full MC simulation events
-    std::deque<Event> sample_;          ///< Experimental data events
+    // Event containers. Contiguous storage: the histograms hold references to
+    // these events and the fast weighters index them by address, so the
+    // containers must not be reallocated after the histograms are built.
+    std::vector<Event> metaEvents_;      ///< FastMC meta-events (used when FastMC mode is active)
+    std::vector<Event> mainSimulation_;  ///< Full MC simulation events
+    std::vector<Event> sample_;          ///< Experimental data events
 
     // Auxiliary simulation (FastMC only)
-    std::deque<Event> auxSimulation_;   ///< Secondary simulation container used during FastMC construction
+    std::vector<Event> auxSimulation_;   ///< Secondary simulation container used during FastMC construction
 
     // Histograms
     HistType dataHist_; ///< Binned data histogram (energy × cos(zenith) × topology)
@@ -266,6 +268,14 @@ class GollumFit {
   protected:
     // to check events
     bool IsEventHealthy(Event& e, bool print_reason = true) const;
+
+    /**
+    * @brief Tells the weighter maker which event containers it will be asked to weight.
+    *
+    * Must be called after the simulation containers reach their final size (histogram
+    * construction, fast mode) and after the weighter maker is re-created.
+    */
+    void RegisterSimulationWithWeighter();
 
     /**
     * @brief Adjusts the fit seed values to ensure they are within the valid ranges of the spline functions.
@@ -1274,9 +1284,21 @@ class GollumFit {
       DFWM = sterile::WeighterMaker(domefficiencySplines_,
                                     holeIceSplines_,
                                     attenuationSplines_,
-                                    p,
+                                    steeringParams_,
                                     dataPaths_);
+      RegisterSimulationWithWeighter();
     }
+
+    /**
+    * @brief Cross-checks the fast weighters against the reference (legacy) weighter chain.
+    *
+    * Evaluates every simulated event with both implementations, for the value and for the
+    * 38 partial derivatives, and prints the largest relative differences.
+    *
+    * @param fp The fit parameters at which to compare.
+    * @return The largest relative difference found (value or gradient).
+    */
+    double CheckFastWeighter(FitParameters fp) const;
     /**
     * @brief Sets the seed for fit parameters.
     * 

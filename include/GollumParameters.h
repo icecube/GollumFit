@@ -470,12 +470,12 @@ struct Priors {
   * 
   */
 struct FitResult {
-  FitParameters params;     ///< Best-fit nuisance parameter values
-  double likelihood;        ///< Minimum negative log-likelihood value at best fit
-  double aux_likelihood;    ///< Auxiliary likelihood value (e.g. from a secondary minimization seed)
-  unsigned int nEval;       ///< Number of likelihood function evaluations performed
-  unsigned int nGrad;       ///< Number of gradient evaluations performed
-  bool succeeded;           ///< True if the minimizer converged successfully
+  FitParameters params;         ///< Best-fit nuisance parameter values
+  double likelihood = 0;        ///< Minimum negative log-likelihood value at best fit
+  double aux_likelihood = 0;    ///< Auxiliary likelihood value (e.g. from a secondary minimization seed)
+  unsigned int nEval = 0;       ///< Number of likelihood function evaluations performed
+  unsigned int nGrad = 0;       ///< Number of gradient evaluations performed
+  bool succeeded = false;       ///< True if the minimizer converged successfully
 
   /**
   * @brief Constructor
