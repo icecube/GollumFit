@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Summarise the memory study (bench_memory.slurm -> memory_<job>.out, MEMJSON lines).
+"""Summarise the memory study (MEMJSON lines printed by mem_probe.py, collected in one log).
 
 Prints a table of resident memory per stage for every run, fits memory = a + b * (simulated events)
 per build and thread count, and writes plots/memory_scaling.{pdf,png}.
-Usage: python plot_memory.py memory_<job>.out
+Usage: python plot_memory.py memory.log
 """
 import json, os, subprocess, sys
 import numpy as np

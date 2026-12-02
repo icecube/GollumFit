@@ -2,10 +2,10 @@
 """Expected bin contents and likelihood at the best-fit points of finished fits, for one build.
 
 Run once per build, in that build's environment (the two builds cannot be imported together):
-  source GollumFit_test/setup_head.sh
-  python bestfit_expectations.py --out bestfit_head.npz head8=<headfit log>:0 head1=<headfit log>:1
-  source GollumFit_test/setup_perf.sh
-  python bestfit_expectations.py --out bestfit_fast.npz fast1=fitcmp_<job>.out fast8=fitcmp_<job>.out
+  (original build's environment)
+  python bestfit_expectations.py --out bestfit_head.npz head1=fit_head_t1.log head8=fit_head_t8.log
+  (fast build's environment)
+  python bestfit_expectations.py --out bestfit_fast.npz fast1=fit_fast_t1.log fast8=fit_fast_t8.log
 Each positional argument is name=path[:index]; index selects the n-th fit in the log (default 0).
 """
 import argparse, os, sys

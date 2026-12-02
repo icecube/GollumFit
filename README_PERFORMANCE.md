@@ -283,7 +283,7 @@ not used (the code relies on NaN checks and sentinels). A target-architecture fl
 `GOLLUMFIT_MARCH` environment variable if it is set (`GOLLUMFIT_MARCH=` with an empty value
 turns it off). The default build runs on any CPU, including Apple silicon. `-march=haswell`
 enables AVX2/FMA for the 39-wide loops and needs an x86-64 CPU from 2013 or later (GCC 9.2 has
-no `x86-64-v3`). Measured on one Xeon Platinum 8480CL node (`bench_march.slurm`: both builds,
+no `x86-64-v3`). Measured on one Xeon Platinum 8480CL node (both builds,
 `bench_llh.py --no-fit --repeat 5`, best of five value-only `EvalLLH` calls at the nominal point):
 
 | build | 1 thread | 8 threads | bins vs original | −ln L vs original |
@@ -333,10 +333,9 @@ heavy Python calls.
 
 | | original | fast |
 |---|---|---|
-| code | committed HEAD 620eec7, worktree `GollumFit_test/GollumFit-head` | branch `perf/fast-likelihood`, worktree `GollumFit_test/GollumFit-perf` |
-| install prefix / environment | `local_head` / `setup_head.sh` | `local_perf` / `setup_perf.sh` |
+| code | committed HEAD 620eec7 (main at the time) | branch `perf/fast-likelihood` |
 | compiler flags | `-std=c++17 -O3` (as configured on main) | `-std=c++17 -O3 -g -DNDEBUG -march=haswell -fno-math-errno` (now `./configure --with-march=haswell`; section 4) |
-| built by | `cookbook/slurm/build_and_fit_head.slurm` (configure, make, install, `setup.py install`) | the same steps |
+| built by | `./configure`, `make`, `make install`, `python setup.py install`, in its own install prefix | the same steps |
 
 The only change to HEAD is that the Python build no longer requires the Diver library
 (`python/setup.py`, `python/GollumFitPy.cpp`); the likelihood code is untouched.
@@ -345,8 +344,8 @@ Both builds ran the same script, `examples/fitting_to_null/generate_likelihood.p
 (the initial values of all 38 parameters are identical in every log), the same FastMC file
 `examples/FastMC/compact.fastmc` (334,683 meta-events) and fake data `nullexpectation.npz`. The
 tolerances were the committed example's 1e-20, so both minimisers run until they stop making
-progress. All four fits ran on the FASRC `test` partition on one Intel Xeon Platinum 8480CL
-(Sapphire Rapids) node, `holy8a24601`; the value-only timings ran on `holy8a24402` of the same type.
+progress. All four fits ran on one Intel Xeon Platinum 8480CL (Sapphire Rapids) cluster node;
+the value-only timings ran on another node of the same type.
 The fast single-thread fit overlapped with the original build's compilation and 8-thread fit on
 that node; its time matches an earlier run on a Cascade Lake node within the expected
 hardware difference. Fit wall time is `MinLLH` only; loading the data adds about 2 s.
@@ -374,7 +373,7 @@ How the columns are defined:
   ever requests the value together with the 38-parameter gradient, so every evaluation in a fit
   computes both; the minimiser's own work for 38 parameters is negligible.
 - **Per value-only evaluation** is the mean of ten `EvalLLH` calls at the nominal point
-  (`bench_value_only.slurm`, `timing_value_<build>_t<threads>.npz`). The gradient makes an
+  (`bench_llh.py --no-fit --repeat 10`, written to `timing_value_<build>_t<threads>.npz`). The gradient makes an
   evaluation 3.0x (original) or 2.7x (fast) as expensive as the value alone.
 - **Whole fit** also includes the different number of evaluations (section 6.4), so per
   evaluation is the cleaner measure of the code speed.
@@ -461,7 +460,7 @@ their prior widths inside `MinLLH`, or a preconditioned minimiser, is the next l
 
 ### 6.6 Thread scaling of the fast build
 
-Cascade Lake node, `bench_threads.slurm`, job 51157936 (`threads_51157936.out`):
+One Cascade Lake node, `bench_llh.py --threads N`:
 
 | threads | value-only evaluation | fit evaluation (value + gradient) | speed-up |
 |---|---|---|---|
@@ -475,7 +474,7 @@ Cascade Lake node, `bench_threads.slurm`, job 51157936 (`threads_51157936.out`):
 
 The fast build trades memory for speed: the per-event table of reduced spline coefficients
 (`SystematicsCache`) is kept for every simulated event. Measured with `mem_probe.py`
-(`bench_memory.slurm`, job 52993200, Sapphire Rapids): the resident memory of a likelihood
+(one fresh process per configuration, Sapphire Rapids node): the resident memory of a likelihood
 session at 1x, 3x and 10x the example's 334,683 simulated events; the larger sets repeat the
 example's events (`make_scaled_compact.py`). Figure: `plots/memory_scaling.pdf`.
 
@@ -529,7 +528,7 @@ Where it could bite:
 walkers: an ensemble sampler keeps each walker as 38 numbers and a pool of P processes evaluates
 them in turn. Worker processes forked from one prepared object share its memory, because the
 event records and the per-event table are only read during evaluation. Measured with
-`mcmc_fork_memory.py` (`bench_mcmc_memory.slurm`, job 53955528), 16 workers on the example MC,
+`mcmc_fork_memory.py --mode fork|own --workers 16`: 16 workers on the example MC,
 fast build; "physical memory" is the sum of PSS over all processes:
 
 | pool of 16 workers | physical memory | per extra worker |
@@ -577,8 +576,8 @@ the Gaussian priors centred either on the injected values or at nominal. Two inj
 correlations (`generate_injection.py`, seed 2027); "independent", each parameter drawn on its own
 (`--independent`, seed 2026). The flux correlation matrix is nearly degenerate (smallest
 eigenvalue 7e-4), so the independent point sits about 60 sigma from the prior; with nominal priors
-that case is a stress test rather than a realistic one. Scripts `fit_injection.py`,
-`bench_injection.slurm`, `bench_injection_gen.slurm`; summary `plot_injection.py`. Figures:
+that case is a stress test rather than a realistic one. Scripts `generate_injection.py`
+(fake data, with the original build) and `fit_injection.py`; summary `plot_injection.py`. Figures:
 `plots/injection_summary.pdf`, `plots/injection_recovery_injection_corr_data.pdf`,
 `plots/injection_recovery_injection_data.pdf`.
 
@@ -606,38 +605,25 @@ that case is a stress test rather than a realistic one. Scripts `fit_injection.p
 
 ## 7. Files
 
-All paths below are relative to `/n/home01/awen/meows_home/GollumFit_test/`.
+Scripts in `examples/fitting_to_null/`:
 
-| file | what it is |
+| script | what it does |
 |---|---|
-| `GollumFit-perf/examples/fitting_to_null/plots/timing.pdf` | timing figure, section 6.2 |
-| `GollumFit-perf/examples/fitting_to_null/plots/accuracy_llh.pdf` | table of the four best-fit likelihood values, section 6.3 |
-| `GollumFit-perf/examples/fitting_to_null/plots/accuracy_bestfit.pdf` | best-fit parameters and differences to the baseline, section 6.3 |
-| `GollumFit-perf/examples/fitting_to_null/plots/accuracy_expectations.pdf` | best-fit track spectra and ratios, section 6.3 |
-| `GollumFit-perf/examples/fitting_to_null/plots/accuracy_bin_differences.pdf` | per-bin best-fit differences at 1 and 8 threads, section 6.3 |
-| `GollumFit-perf/examples/fitting_to_null/plots/accuracy_same_parameters.pdf` | per-bin differences at identical parameters (code only), section 6.3 |
-| `GollumFit-perf/examples/fitting_to_null/plots/memory_scaling.pdf` | memory vs number of simulated events, section 6.7 |
-| `GollumFit-perf/examples/fitting_to_null/memory_52993200.out` | memory study results (MEMJSON lines, read by `plot_memory.py`) |
-| `GollumFit-perf/examples/fitting_to_null/poolmem_53955528.out` | parallel-worker memory, own object vs forked (section 6.7) |
-| `GollumFit-perf/examples/fitting_to_null/plots/injection_summary.pdf` | injection-recovery results, section 6.8 |
-| `GollumFit-perf/examples/fitting_to_null/inject_*.out`, `injection_data.npz`, `injection_corr_data.npz` | injection fits and their fake data (section 6.8) |
-| `GollumFit-head/headfit_51361096.out` (`.err`) | original build: build log line, then the 8-thread fit, then the 1-thread fit |
-| `GollumFit-perf/examples/fitting_to_null/fitcmp_51327941.out` (`.err`) | fast build, 1-thread fit |
-| `GollumFit-perf/examples/fitting_to_null/fitcmp_51327946.out` (`.err`) | fast build, 8-thread fit |
-| `GollumFit-perf/examples/fitting_to_null/valueonly_51362702.out` | value-only timings, both builds |
-| `GollumFit-perf/examples/fitting_to_null/timing_value_{head,fast}_t{1,8}.npz` | value-only timings (`t_eval`: ten repetitions) |
-| `GollumFit-perf/examples/fitting_to_null/bestfit_{head,fast}.npz` | best-fit parameters, expectations and recomputed LLH of the four fits |
-| `GollumFit-perf/examples/fitting_to_null/bench_head.npz`, `bench_final.npz` | fixed-parameter snapshots of the original and fast builds |
-| `GollumFit-perf/examples/fitting_to_null/tolstudy_*.log` | earlier tolerance grid (intermediate build, section 6.5) |
-| `GollumFit-perf/examples/fitting_to_null/threads_51157936.out` | thread scaling, section 6.6 |
-| `GollumFit-head/build_head.log`, `build_py_head.log` | build logs of the original build |
+| `bench_common.py` | the example configuration (spline paths, binning, priors, test points) shared by the scripts below |
+| `bench_llh.py` | bin expectations and -ln L at five fixed parameter points, value-only timings and optionally a two-parameter fit, saved as `.npz` |
+| `bench_compare.py` | compares two `bench_llh.py` outputs against tolerances (the regression gate) |
+| `check_fast_weighter.py` | fast vs reference weighter for every event, value and 38 derivatives |
+| `generate_likelihood.py` | the example 38-parameter fit; threads and tolerances from `GOLLUM_THREADS`, `GOLLUM_CHANGE_TOL`, `GOLLUM_GRAD_TOL` |
+| `bestfit_expectations.py`, `plot_accuracy.py` | expectations and -ln L at the best fits of fit logs; timing and accuracy figures (sections 6.2, 6.3) |
+| `generate_injection.py`, `fit_injection.py`, `plot_injection.py` | injection-recovery test (section 6.8) |
+| `mem_probe.py`, `make_scaled_compact.py`, `plot_memory.py`, `mcmc_fork_memory.py` | memory study and parallel-worker memory (section 6.7) |
+| `mcmc_overhead.py` | cost of a Python-driven Metropolis step vs a bare `EvalLLH` call |
+| `figures.mplstyle` | figure style |
 
-Superseded and kept only for the record: `fitcmp_51157924` to `fitcmp_51157934` on Cascade Lake
-nodes, whose "old" build was the main checkout's working tree with the uncommitted
-`cachedDOMEff*` change rather than committed HEAD, and `bench_reference.npz`, identical to
-`bench_head.npz`. The 2 h 50 min in the committed `generate_likelihood_example.err` is not a
-comparable baseline either: it used the older example data (814,847 FastMC events, 2.4 times
-the current set) with older code.
+The figures (`plots/`), fit logs and `.npz` results quoted in section 6 are not committed;
+section 8 regenerates them. The 2 h 50 min in the committed `generate_likelihood_example.err`
+is not a comparable baseline: it used older example data (814,847 FastMC events, 2.4 times the
+current set) with older code.
 
 A build caveat: before 2026-10-07, `GollumFit.o` did not depend on the PhysTools headers in
 the Makefile, so editing those headers did not recompile it. This is fixed in `configure` and
@@ -645,25 +631,29 @@ the Makefile, so editing those headers did not recompile it. This is fixed in `c
 
 ## 8. Reproduction
 
-```
-cd /n/home01/awen/meows_home/GollumFit_test
-sbatch -p test cookbook/slurm/build_and_fit_head.slurm         # original build + its 8- and 1-thread fits
-cd GollumFit-perf/examples/fitting_to_null
-sbatch -p test --export=ALL,BUILD=new,GOLLUM_THREADS=1 bench_fit_compare.slurm   # fast build fits
-sbatch -p test --export=ALL,BUILD=new,GOLLUM_THREADS=8 bench_fit_compare.slurm   # (BUILD=head also works)
-sbatch bench_value_only.slurm                                   # value-only timings, both builds
-sbatch bench_march.slurm                                        # default vs --with-march=haswell build (section 4)
+Build the original code (main) and this branch the same way (`./configure`, `make`,
+`make install`, then `python setup.py install --prefix=$PREFIX` in `python/`), each into its own
+install prefix, and switch between them through the environment (`PREFIX`, `LD_LIBRARY_PATH`,
+`PYTHONPATH`). Both need the example's FastMC file `examples/FastMC/compact.fastmc` (made by
+`examples/FastMC/generate_fastMC.py`) and the fake data `nullexpectation.npz`. Run timings on
+compute nodes of one CPU type. In `examples/fitting_to_null`:
 
-export PYTHONNOUSERSITE=1                                       # a broken PIL in ~/.local breaks matplotlib
-source ../../../setup_head.sh
-python bench_llh.py --no-fit --out bench_head.npz               # fixed-parameter snapshot, original build
-python bestfit_expectations.py --out bestfit_head.npz head8=../../../GollumFit-head/headfit_<job>.out:0 head1=../../../GollumFit-head/headfit_<job>.out:1
-source ../../../setup_perf.sh
-python bench_llh.py --no-fit --out bench_final.npz              # fixed-parameter snapshot, fast build
-python bestfit_expectations.py --out bestfit_fast.npz fast1=fitcmp_<job>.out fast8=fitcmp_<job>.out
-python bench_compare.py bench_head.npz bench_final.npz         # regression gate
-python check_fast_weighter.py                                   # fast vs legacy weighter, every event
-python plot_accuracy.py                                         # all six figures (.pdf and .png)
+```
+# original build's environment
+python bench_llh.py --no-fit --out bench_head.npz                     # fixed-parameter snapshot
+for t in 1 8; do
+  python bench_llh.py --no-fit --repeat 10 --threads $t --out timing_value_head_t$t.npz   # value-only timing
+  GOLLUM_THREADS=$t python generate_likelihood.py > fit_head_t$t.log                       # example fit
+done
+python bestfit_expectations.py --out bestfit_head.npz head1=fit_head_t1.log head8=fit_head_t8.log
+
+# fast build's environment: the same with "fast" in place of "head", then
+python bench_llh.py --no-fit --out bench_final.npz
+python bench_compare.py bench_head.npz bench_final.npz                 # regression gate
+python check_fast_weighter.py                                          # fast vs reference weighter, every event
+python plot_accuracy.py                                                # timing and accuracy figures
+
+# section 4: rebuild with ./configure --with-march=haswell and repeat the bench_llh.py timings
 ```
 
 ## 9. Porting to `inelasticity_dev` and other installs

@@ -4,7 +4,7 @@
 Inputs (examples/fitting_to_null):
   bestfit_head.npz, bestfit_fast.npz      from bestfit_expectations.py (best fits of the four runs)
   bench_head.npz, bench_final.npz         from bench_llh.py --no-fit (both builds at five fixed parameter points)
-  timing_value_<head|fast>_t<1|8>.npz     from bench_value_only.slurm (value-only EvalLLH timings)
+  timing_value_<head|fast>_t<1|8>.npz     from bench_llh.py --no-fit --repeat 10 (value-only EvalLLH timings)
 Outputs (plots/, .pdf and .png):
   timing                    fit wall time, time per fit evaluation, time per value-only evaluation
   accuracy_llh              table of the four best-fit likelihood values
@@ -12,7 +12,6 @@ Outputs (plots/, .pdf and .png):
   accuracy_expectations     best-fit track spectra and ratios to the original 1-thread fit
   accuracy_bin_differences  per-bin best-fit expectation, fast vs original at 1 and at 8 threads
   accuracy_same_parameters  per-bin expectation, fast vs original at identical parameters (code only)
-Run with PYTHONNOUSERSITE=1 on fasrc (a broken PIL in ~/.local otherwise breaks matplotlib).
 """
 import os, subprocess, sys
 import numpy as np

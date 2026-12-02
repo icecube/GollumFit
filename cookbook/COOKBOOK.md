@@ -6,8 +6,7 @@ gives the same physics result. Read `README_PERFORMANCE.md` (next to this direct
 what the changes are and why they are exact; this file is the procedure.
 
 Reference implementation: GollumFit branch `perf/fast-likelihood` (based on main 620eec7, merged with main 3cb5aff) with
-PhysTools branch `perf/likelihood-engine`, commit `ced3adf` (based on 8ce44a7). On fasrc the working
-copy is `/n/home01/awen/meows_home/GollumFit_test/GollumFit-perf`.
+PhysTools branch `perf/likelihood-engine`, commit `ced3adf` (based on 8ce44a7; merged into PhysTools master).
 
 ## 0. Ground rules
 
@@ -26,7 +25,6 @@ copy is `/n/home01/awen/meows_home/GollumFit_test/GollumFit-perf`.
 | `patches/01-phystools-likelihood-engine.patch` | PhysTools: persistent thread pool, bin-pair cache with load-balanced tasks, running Kahan sums, no per-evaluation print, `histogram::binRef`, `BFGS_Function` by reference | PhysTools 8ce44a7 (`vendor/PhysTools`) |
 | `patches/02-gollumfit-fast-likelihood.patch` | GollumFit core: `ReducedSplines.h`, `SystematicsCache.h`, `FastWeighter.h` (new), `WeighterMaker` returning the fast weighters (old chain kept as `LegacyWeighter`), `std::vector<Event>` containers, `RegisterSimulationWithWeighter`, `CheckFastWeighter`, `SetData` fix, `FitResult` init, one-block compact read, build flags and header dependencies in `configure`, optional Diver, GIL release, test root path | GollumFit 3cb5aff (main) |
 | `patches/03-examples-benchmarks-docs.patch` | example script options (threads/tolerances from env, timing print), benchmark and plotting scripts, `figures.mplstyle`, `README_PERFORMANCE.md`, install-guide note on `--with-march` | GollumFit 3cb5aff |
-| `slurm/build_and_fit_head.slurm`, `../examples/fitting_to_null/bench_*.slurm` | the baseline build and the benchmark jobs used on fasrc; paths and partitions are fasrc-specific | adapt by hand |
 
 Both GollumFit patches were checked with `git apply --check` on a clean `git archive 3cb5aff`, and
 the PhysTools patch on a clean `git archive 8ce44a7`. On the older main 620eec7, patch 02 fails
@@ -101,7 +99,7 @@ Use two worktrees with their own install prefixes: one for the unmodified baseli
 target commit, one for the port. Never reuse the user's prefix.
 
 ```
-S=<directory holding the checkout and its install prefix>      # e.g. GollumFit_test
+S=<directory holding the checkout and its install prefix>      # e.g. $HOME/gollumfit_port
 git -C $S/<checkout> worktree add --detach $S/<name>-base <target commit>
 git -C $S/<checkout> worktree add -b perf/fast-likelihood $S/<name>-perf <target commit>
 cp -a $S/<prefix> $S/<prefix>_base; cp -a $S/<prefix> $S/<prefix>_perf
@@ -243,14 +241,13 @@ Procedure:
 
 - Compare against the baseline build made in section 3 from the clean target commit, with its
   original flags, never against an install of unknown provenance (pitfalls 10 and 12).
-- Run all timing jobs on compute nodes of one CPU type. On fasrc the `test` partition starts
-  immediately (12 h limit) when the lab partition is full; record `hostname` and `lscpu` model.
+- Run all timing jobs on compute nodes of one CPU type; record `hostname` and the `lscpu` model.
 - Use the same script, seed, data and tolerances for both builds. Use the patched
   `generate_likelihood.py` (env `GOLLUM_THREADS`, `GOLLUM_CHANGE_TOL`, `GOLLUM_GRAD_TOL`; prints
   `MinLLH wall time`) with both builds.
 - Report three numbers per build and thread count: whole-fit wall time; time per fit evaluation
   = wall time / number of evaluations (each is value + 38-parameter gradient); value-only time =
-  mean of ten `EvalLLH` calls (`bench_value_only.slurm`). Per evaluation is the fair comparison;
+  mean of ten `EvalLLH` calls (`bench_llh.py --no-fit --repeat 10`). Per evaluation is the fair comparison;
   the whole-fit ratio also contains the different number of evaluations (pitfall 13).
 - Figures: `bestfit_expectations.py` once per build (each in its own environment), then
   `plot_accuracy.py` (`PYTHONNOUSERSITE=1`), which writes `timing`, `accuracy_llh`,

@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Summarise the injection-recovery fits (fit_injection.py via bench_injection.slurm).
+"""Summarise the injection-recovery fits (logs of fit_injection.py).
 
 Reads every inject_*.out in this directory (one or more fit blocks each, starting with the
-'build ... priors ... data ...' line written by bench_injection.slurm), the injected values from the
+line 'build <head|new> priors <truth|nominal> data <file> host <name>' that the run prints before
+calling fit_injection.py, e.g.
+  echo "build new priors truth data injection_data.npz host $(hostname)"
+  python fit_injection.py --data injection_data.npz --priors truth --threads 1
+), the injected values from the
 data files, and writes to plots/:
   injection_recovery_<data>.pdf   (fit - truth) / prior width for both builds, one panel per prior setting
   injection_summary.pdf           table: likelihood at truth and at the best fit, evaluations, time, largest deviation
-and prints the same numbers. Run with PYTHONNOUSERSITE=1 on fasrc.
+and prints the same numbers.
 """
 import glob, os, re, subprocess, sys
 import numpy as np

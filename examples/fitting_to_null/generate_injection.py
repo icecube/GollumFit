@@ -8,7 +8,7 @@ By default the 16 hadronic/cosmic-ray and the 9 ice-gradient parameters are draw
 their correlated Gaussian priors (the ones in resources/correlation_matrices), as the fit uses them;
 --independent draws every parameter separately and ignores the correlations (the flux correlation
 matrix is nearly degenerate, so such a point can be very unlikely under the fit's prior).
-Run it with the original build (setup_head.sh) so the fake data come from the reference code.
+Run it with the original build so the fake data come from the reference code.
 
 Usage: python generate_injection.py [--seed 2027] [--independent] [--out injection_data.npz]
 Output keys: realization (N x 4), truth (38, the float32-rounded injected values), names, seed.
