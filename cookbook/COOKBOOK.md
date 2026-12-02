@@ -5,7 +5,7 @@ about 30x per fit) into a different GollumFit checkout, branch or analysis, and 
 gives the same physics result. Read `README_PERFORMANCE.md` (next to this directory) first for
 what the changes are and why they are exact; this file is the procedure.
 
-Reference implementation: GollumFit branch `perf/fast-likelihood` (based on main 620eec7) with
+Reference implementation: GollumFit branch `perf/fast-likelihood` (based on main 620eec7, merged with main 3cb5aff) with
 PhysTools branch `perf/likelihood-engine`, commit `ced3adf` (based on 8ce44a7). On fasrc the working
 copy is `/n/home01/awen/meows_home/GollumFit_test/GollumFit-perf`.
 
@@ -24,19 +24,22 @@ copy is `/n/home01/awen/meows_home/GollumFit_test/GollumFit-perf`.
 | path | contents | applies cleanly to |
 |---|---|---|
 | `patches/01-phystools-likelihood-engine.patch` | PhysTools: persistent thread pool, bin-pair cache with load-balanced tasks, running Kahan sums, no per-evaluation print, `histogram::binRef`, `BFGS_Function` by reference | PhysTools 8ce44a7 (`vendor/PhysTools`) |
-| `patches/02-gollumfit-fast-likelihood.patch` | GollumFit core: `ReducedSplines.h`, `SystematicsCache.h`, `FastWeighter.h` (new), `WeighterMaker` returning the fast weighters (old chain kept as `LegacyWeighter`), `std::vector<Event>` containers, `RegisterSimulationWithWeighter`, `CheckFastWeighter`, `SetData` fix, `FitResult` init, one-block compact read, build flags and header dependencies in `configure`, optional Diver, GIL release, test root path | GollumFit 620eec7 (main) |
-| `patches/03-examples-benchmarks-docs.patch` | example script options (threads/tolerances from env, timing print), benchmark and plotting scripts, `figures.mplstyle`, `README_PERFORMANCE.md` | GollumFit 620eec7 |
+| `patches/02-gollumfit-fast-likelihood.patch` | GollumFit core: `ReducedSplines.h`, `SystematicsCache.h`, `FastWeighter.h` (new), `WeighterMaker` returning the fast weighters (old chain kept as `LegacyWeighter`), `std::vector<Event>` containers, `RegisterSimulationWithWeighter`, `CheckFastWeighter`, `SetData` fix, `FitResult` init, one-block compact read, build flags and header dependencies in `configure`, optional Diver, GIL release, test root path | GollumFit 3cb5aff (main) |
+| `patches/03-examples-benchmarks-docs.patch` | example script options (threads/tolerances from env, timing print), benchmark and plotting scripts, `figures.mplstyle`, `README_PERFORMANCE.md`, install-guide note on `--with-march` | GollumFit 3cb5aff |
 | `slurm/build_and_fit_head.slurm`, `../examples/fitting_to_null/bench_*.slurm` | the baseline build and the benchmark jobs used on fasrc; paths and partitions are fasrc-specific | adapt by hand |
 
-Both GollumFit patches were checked with `git apply --check` on a clean `git archive 620eec7`, and
-the PhysTools patch on a clean `git archive 8ce44a7`. Patch 02 does **not** apply to
-`inelasticity_dev` (section 4.4).
+Both GollumFit patches were checked with `git apply --check` on a clean `git archive 3cb5aff`, and
+the PhysTools patch on a clean `git archive 8ce44a7`. On the older main 620eec7, patch 02 fails
+only in two blocks of doc comments (`GollumFit.h` event containers, `GollumParameters.h`
+`FitResult`): merge main first, or keep the patch's code with whatever comments are there, as
+in the branch's merge commit fe7fdf3. Patch 02 does **not** apply to `inelasticity_dev`
+(section 4.4).
 
 The patches are snapshots of the two branches. If the branches move on, regenerate them:
 ```
 git -C <PhysTools repo> diff 8ce44a7 perf/likelihood-engine > patches/01-phystools-likelihood-engine.patch
-git diff 620eec7 perf/fast-likelihood -- configure include src python tests > patches/02-gollumfit-fast-likelihood.patch
-git diff 620eec7 perf/fast-likelihood -- examples docs README_PERFORMANCE.md > patches/03-examples-benchmarks-docs.patch
+git diff 3cb5aff perf/fast-likelihood -- configure include src python tests > patches/02-gollumfit-fast-likelihood.patch
+git diff 3cb5aff perf/fast-likelihood -- examples docs README_PERFORMANCE.md > patches/03-examples-benchmarks-docs.patch
 ```
 
 ## 2. Assess the target install
@@ -46,8 +49,8 @@ Run these and write down the answers before changing anything.
 ```
 cd <target GollumFit checkout>
 git log --oneline -1; git status --short | head          # base commit; uncommitted changes?
-git merge-base --is-ancestor 620eec7 HEAD && echo "descends from 620eec7"
-git diff --stat 620eec7 HEAD -- include/analysisWeighting.h include/Event.h include/GollumFit.h \
+git merge-base --is-ancestor 3cb5aff HEAD && echo "descends from main 3cb5aff"
+git diff --stat 3cb5aff HEAD -- include/analysisWeighting.h include/Event.h include/GollumFit.h \
     src/GollumFit.cpp include/compactIO.h src/compactIO.cpp include/GollumParameters.h \
     include/FastMode.h python/GollumFitPy.cpp python/setup.py configure
 git ls-tree HEAD vendor/PhysTools                         # PhysTools commit (8ce44a7?)

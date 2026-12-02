@@ -12,7 +12,7 @@ This branch needs the matching change to PhysTools (the likelihood engine, secti
 
 | | branch | commit | based on |
 |---|---|---|---|
-| GollumFit | `perf/fast-likelihood` | this branch | main 620eec7 |
+| GollumFit | `perf/fast-likelihood` | this branch | main 620eec7, merged with main 3cb5aff |
 | PhysTools | `perf/likelihood-engine` | `ced3adf4586900ab2229755c54909fd9aebcedc8` | 8ce44a7 (the commit main uses) |
 
 The `vendor/PhysTools` submodule pointer on this branch is set to `ced3adf`. Until that commit is
@@ -670,7 +670,7 @@ python plot_accuracy.py                                         # all six figure
 
 `cookbook/COOKBOOK.md` is the step-by-step procedure, with the changes as three patches in
 `cookbook/patches/` (PhysTools engine; GollumFit core; examples, benchmarks and docs). The
-patches apply cleanly to main (620eec7) and PhysTools 8ce44a7. On `inelasticity_dev`, PhysTools
+patches apply cleanly to main (3cb5aff) and PhysTools 8ce44a7. On `inelasticity_dev`, PhysTools
 is the same commit and `analysisWeighting.h` differs by one include, but `Event.h`,
 `GollumParameters.h`, `GollumFit.h`, `src/GollumFit.cpp`, `compactIO`, `configure` and the
 Python bindings differ, so the core patch has to be applied by hand there (cookbook section

@@ -319,8 +319,8 @@ locations of dependencies:
   --with-photospline-config=BIN  	Path to photospline-config executable
 
   --with-march=ARCH              	add -march=ARCH to the compiler flags, e.g. native
-                                 	or haswell (AVX2/FMA, about 10% faster likelihood
-                                 	evaluation on x86-64). Default: no -march, which is
+                                 	or haswell (AVX2/FMA, about 20% faster likelihood
+                                 	evaluation on one thread). Default: no -march, which is
                                  	portable to any CPU, including Apple silicon.
                                  	python/setup.py picks the same flag up from Makefile.
 

@@ -1,8 +1,54 @@
 diff --git a/configure b/configure
-index 33d987a..be941c6 100755
+index 33d987a..b35ae84 100755
 --- a/configure
 +++ b/configure
-@@ -680,6 +680,9 @@ HEADERS = $(PATH_GF)/include/analysisWeighting.h \
+@@ -318,6 +318,12 @@ locations of dependencies:
+ 
+   --with-photospline-config=BIN  	Path to photospline-config executable
+ 
++  --with-march=ARCH              	add -march=ARCH to the compiler flags, e.g. native
++                                 	or haswell (AVX2/FMA, about 20% faster likelihood
++                                 	evaluation on one thread). Default: no -march, which is
++                                 	portable to any CPU, including Apple silicon.
++                                 	python/setup.py picks the same flag up from Makefile.
++
+   --python-bin=PYTHON_EXECUTABLE  	use this python executable
+                                  	(default is $PYTHON_EXE)
+   --python-module-dir=DIR        	install python module to this directory, rather
+@@ -429,6 +435,10 @@ do
+ 	TMP=`echo "$var" | sed -n 's/^--with-boost-incdir=\(.*\)$/\1/p'`
+ 	if [ "$TMP" ]; then BOOST_INCDIR="$TMP"; continue; fi
+ 
++  # TARGET ARCHITECTURE #
++	TMP=`echo "$var" | sed -n 's/^--with-march=\(.*\)$/\1/p'`
++	if [ "$TMP" ]; then MARCH="$TMP"; continue; fi
++
+   # PYTHON #
+ 	TMP=`echo "$var" | sed -n 's/^--python-bin=\(.*\)$/\1/p'`
+ 	if [ "$TMP" ]; then PYTHON_EXE="${TMP}"; continue; fi
+@@ -597,6 +607,21 @@ if [ ! -d ./lib/ ]; then
+     mkdir lib;
+ fi
+ 
++# Optional target-architecture flag (--with-march); check that the compiler accepts it.
++ARCH_FLAGS=""
++if [ "$MARCH" ]; then
++	echo "int main(){return 0;}" > build/march_test.cpp
++	if $CXX -march="$MARCH" build/march_test.cpp -o build/march_test > /dev/null 2>&1; then
++		ARCH_FLAGS="-march=$MARCH"
++		echo "Compiling with $ARCH_FLAGS"
++	else
++		echo "Error: $CXX does not accept -march=$MARCH" 1>&2
++		rm -f build/march_test.cpp build/march_test
++		exit 1
++	fi
++	rm -f build/march_test.cpp build/march_test
++fi
++
+ # Resolve PREFIX absolutely
+ OLDPWD=`pwd`
+ cd "$PREFIX"
+@@ -680,6 +705,9 @@ HEADERS = $(PATH_GF)/include/analysisWeighting.h \
            $(PATH_GF)/include/GollumMCSet.h \
            $(PATH_GF)/include/GollumMCSpecifications.h \
  		  $(PATH_GF)/include/GollumTools.h \
@@ -12,16 +58,22 @@ index 33d987a..be941c6 100755
  		  $(PATH_GF)/include/json.hpp \
  		  $(PATH_GF)/include/utils.h
  
-@@ -689,7 +692,7 @@ echo '
+@@ -688,8 +716,13 @@ HEADERS = $(PATH_GF)/include/analysisWeighting.h \
+ echo '
  
  CFLAGS=-O0 -fPIC
++' >> ./Makefile
  
 -CXXFLAGS +=-std=c++17 -O3
-+CXXFLAGS +=-std=c++17 -O3 -g -DNDEBUG -march=haswell -fno-math-errno
++# ARCH_FLAGS is empty unless configure was given --with-march; python/setup.py reads it too.
++echo "ARCH_FLAGS=$ARCH_FLAGS" >> ./Makefile
++
++echo '
++CXXFLAGS +=-std=c++17 -O3 -g -DNDEBUG -fno-math-errno $(ARCH_FLAGS)
  
  # Directories
  '  >> ./Makefile
-@@ -813,7 +816,7 @@ $(LIB_GF)/GollumEnumDefinitions.o : $(SRC_GF)/GollumEnumDefinitions.cpp $(INC_GF
+@@ -813,7 +846,7 @@ $(LIB_GF)/GollumEnumDefinitions.o : $(SRC_GF)/GollumEnumDefinitions.cpp $(INC_GF
  $(LIB_GF)/utils.o : $(SRC_GF)/utils.cpp $(INC_GF)/utils.h
  	$(CXX) $(CXXFLAGS) $(SRC_GF)/utils.cpp -c -o $(LIB_GF)/utils.o
  
@@ -322,31 +374,31 @@ index 0000000..b665b96
 +
 +#endif /* GOLLUMFIT_FASTWEIGHTER_H_ */
 diff --git a/include/GollumFit.h b/include/GollumFit.h
-index 239f33b..45335b0 100644
+index 6759772..0a61d29 100644
 --- a/include/GollumFit.h
 +++ b/include/GollumFit.h
-@@ -115,13 +115,15 @@ class GollumFit {
-     SteeringParams  steeringParams_; ///
-     DataPaths       dataPaths_;
+@@ -145,13 +145,15 @@ class GollumFit {
+     SteeringParams  steeringParams_; ///< Analysis configuration (binning, energy range, tolerances, etc.)
+     DataPaths       dataPaths_;      ///< File and directory paths for all input resources
  
--    // to store events
--    std::deque<Event> metaEvents_;
--    std::deque<Event> mainSimulation_;
--    std::deque<Event> sample_;
-+    // to store events. Contiguous storage: the histograms hold references to
+-    // Event containers
+-    std::deque<Event> metaEvents_;      ///< FastMC meta-events (used when FastMC mode is active)
+-    std::deque<Event> mainSimulation_;  ///< Full MC simulation events
+-    std::deque<Event> sample_;          ///< Experimental data events
++    // Event containers. Contiguous storage: the histograms hold references to
 +    // these events and the fast weighters index them by address, so the
 +    // containers must not be reallocated after the histograms are built.
-+    std::vector<Event> metaEvents_;
-+    std::vector<Event> mainSimulation_;
-+    std::vector<Event> sample_;
++    std::vector<Event> metaEvents_;      ///< FastMC meta-events (used when FastMC mode is active)
++    std::vector<Event> mainSimulation_;  ///< Full MC simulation events
++    std::vector<Event> sample_;          ///< Experimental data events
  
-     // for fast mode only
--    std::deque<Event> auxSimulation_;
-+    std::vector<Event> auxSimulation_;
+     // Auxiliary simulation (FastMC only)
+-    std::deque<Event> auxSimulation_;   ///< Secondary simulation container used during FastMC construction
++    std::vector<Event> auxSimulation_;   ///< Secondary simulation container used during FastMC construction
  
-     // histograms
-     HistType dataHist_; // analysis data
-@@ -237,6 +239,14 @@ class GollumFit {
+     // Histograms
+     HistType dataHist_; ///< Binned data histogram (energy × cos(zenith) × topology)
+@@ -267,6 +269,14 @@ class GollumFit {
      // to check events
      bool IsEventHealthy(Event& e, bool print_reason = true) const;
  
@@ -361,7 +413,7 @@ index 239f33b..45335b0 100644
      /**
      * @brief Adjusts the fit seed values to ensure they are within the valid ranges of the spline functions.
      *
-@@ -1244,9 +1254,21 @@ class GollumFit {
+@@ -1274,9 +1284,21 @@ class GollumFit {
        DFWM = sterile::WeighterMaker(domefficiencySplines_,
                                      holeIceSplines_,
                                      attenuationSplines_,
@@ -385,21 +437,25 @@ index 239f33b..45335b0 100644
      * @brief Sets the seed for fit parameters.
      * 
 diff --git a/include/GollumParameters.h b/include/GollumParameters.h
-index 05b9436..2320d7c 100644
+index acea130..9d6dd8c 100644
 --- a/include/GollumParameters.h
 +++ b/include/GollumParameters.h
-@@ -451,10 +451,10 @@ struct Priors {
+@@ -470,12 +470,12 @@ struct Priors {
+   * 
    */
  struct FitResult {
-   FitParameters params;
--  double likelihood;
--  double aux_likelihood; ///<TO DO
--  unsigned int nEval, nGrad;
--  bool succeeded;
-+  double likelihood = 0;
-+  double aux_likelihood = 0; ///<TO DO
-+  unsigned int nEval = 0, nGrad = 0;
-+  bool succeeded = false;
+-  FitParameters params;     ///< Best-fit nuisance parameter values
+-  double likelihood;        ///< Minimum negative log-likelihood value at best fit
+-  double aux_likelihood;    ///< Auxiliary likelihood value (e.g. from a secondary minimization seed)
+-  unsigned int nEval;       ///< Number of likelihood function evaluations performed
+-  unsigned int nGrad;       ///< Number of gradient evaluations performed
+-  bool succeeded;           ///< True if the minimizer converged successfully
++  FitParameters params;         ///< Best-fit nuisance parameter values
++  double likelihood = 0;        ///< Minimum negative log-likelihood value at best fit
++  double aux_likelihood = 0;    ///< Auxiliary likelihood value (e.g. from a secondary minimization seed)
++  unsigned int nEval = 0;       ///< Number of likelihood function evaluations performed
++  unsigned int nGrad = 0;       ///< Number of gradient evaluations performed
++  bool succeeded = false;       ///< True if the minimizer converged successfully
  
    /**
    * @brief Constructor
@@ -1013,7 +1069,7 @@ index 5577890..bae7cf7 100644
      .def("GetDataPaths",&GF::GollumFit::GetDataPaths)
    ;
 diff --git a/python/setup.py b/python/setup.py
-index 876db2d..86e6a1b 100644
+index 876db2d..9104093 100644
 --- a/python/setup.py
 +++ b/python/setup.py
 @@ -14,7 +14,7 @@ gollum_build_path = os.environ.get("GOLLUMBUILDPATH", "/usr/local/")
@@ -1046,13 +1102,36 @@ index 876db2d..86e6a1b 100644
      gollum_build_path + f"/lib/python{sys.version_info[0]}.{sys.version_info[1]}/site-packages",
      gollum_build_path + "/lib",
      gollum_build_path + "/lib64",
-@@ -76,7 +83,8 @@ ext = Pybind11Extension(
+@@ -61,6 +68,22 @@ for pkg in ("gsl", "hdf5", "cfitsio"):
+     libraries += [f[2:] for f in pkgconfig_flags(pkg, "--libs-only-l") if f.startswith("-l")]
+ 
+ gollum_space_path = os.environ.get("GOLLUMSPACE", "..")
++
++# Target-architecture flag: GOLLUMFIT_MARCH (e.g. "native", "haswell") if set, otherwise the
++# ARCH_FLAGS line that ./configure --with-march wrote into ../Makefile, otherwise none (portable).
++def arch_flags():
++    march = os.environ.get("GOLLUMFIT_MARCH")
++    if march is not None:
++        return ["-march=" + march] if march else []
++    makefile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Makefile")
++    try:
++        with open(makefile) as f:
++            for line in f:
++                if line.startswith("ARCH_FLAGS="):
++                    return line.split("=", 1)[1].split()
++    except OSError:
++        pass
++    return []
+ extra_objs = glob.glob(gollum_space_path + "/lib/*.o")
+ 
+ extra_link_args = []
+@@ -76,7 +99,8 @@ ext = Pybind11Extension(
      libraries=libraries,
      include_dirs=include_dirs,
      extra_objects=extra_objs,
 -    extra_compile_args=["-v", "-O3", "-fPIC", "-std=c++17", "-fpermissive"],
 +    define_macros=define_macros,
-+    extra_compile_args=["-v", "-O3", "-DNDEBUG", "-march=haswell", "-fno-math-errno", "-fPIC", "-std=c++17", "-fpermissive"],
++    extra_compile_args=["-v", "-O3", "-DNDEBUG", "-fno-math-errno", "-fPIC", "-std=c++17", "-fpermissive"] + arch_flags(),
      extra_link_args=extra_link_args,
      language="c++",
  )
