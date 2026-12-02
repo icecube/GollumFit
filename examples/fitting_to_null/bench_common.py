@@ -138,28 +138,3 @@ def make_gollumfit(gf, threads=1, change_tol=1e-20, grad_tol=1e-20, compact=None
 def load_null_data(root=None):
     root = root or repo_root()
     return np.load(os.path.join(root, "examples/fitting_to_null/nullexpectation.npz"))["realization"]
-
-
-def parse_fits(path):
-    """Fits printed by generate_likelihood.py in a log file, in order of appearance.
-
-    Each entry is a dict with keys params (name -> value), llh, neval and wall (MinLLH wall time [s]).
-    """
-    import re
-    fits, cur = [], None
-    for line in open(path):
-        line = line.strip()
-        if line.startswith("MinLLH wall time:"):
-            cur = {"params": {}, "wall": float(line.split()[3])}
-            fits.append(cur)
-            continue
-        if cur is None:
-            continue
-        m = re.match(r"^([A-Za-z0-9]+) (-?[0-9.eE+-]+)$", line)
-        if m and m.group(1) in SYST:
-            cur["params"][m.group(1)] = float(m.group(2))
-        elif line.startswith("llh:"):
-            cur["llh"] = float(line.split()[1])
-        elif line.startswith("nEval:"):
-            cur["neval"] = int(line.split()[1])
-    return [f for f in fits if len(f["params"]) == len(SYST) and "llh" in f and "neval" in f]
